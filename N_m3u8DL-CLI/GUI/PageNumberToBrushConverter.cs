@@ -14,12 +14,10 @@ namespace N_m3u8DL_CLI.GUI
         {
             if (value is bool isCurrentPage && isCurrentPage)
             {
-                // 当前页使用高亮颜色
-                return new SolidColorBrush(Color.FromRgb(255, 87, 153));
+                return (Brush)App.Current.Resources["PrimaryBrush"];
             }
-            
-            // 非当前页使用普通背景色
-            return new SolidColorBrush(Color.FromRgb(240, 240, 245));
+
+            return (Brush)App.Current.Resources["SurfaceMutedBrush"];
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

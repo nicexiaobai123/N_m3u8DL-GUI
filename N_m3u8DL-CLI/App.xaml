@@ -10,6 +10,25 @@
                 <ResourceDictionary Source="pack://application:,,,/N_m3u8DL-CLI;component/GUI/Styles/ButtonStyles.xaml" />
                 <ResourceDictionary Source="pack://application:,,,/N_m3u8DL-CLI;component/GUI/Styles/TextBoxStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="Window">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+                <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}" />
+                <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+                <Setter Property="TextOptions.TextRenderingMode" Value="ClearType" />
+            </Style>
+
+            <Style TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+                <Setter Property="Foreground" Value="{StaticResource ForegroundBrush}" />
+            </Style>
+
+            <Style TargetType="ToolTip">
+                <Setter Property="Background" Value="#2D2B27" />
+                <Setter Property="Foreground" Value="White" />
+                <Setter Property="Padding" Value="10,7" />
+                <Setter Property="FontSize" Value="12" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

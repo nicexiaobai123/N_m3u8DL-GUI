@@ -3,136 +3,201 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:N_m3u8DL_CLI.GUI"
         xmlns:viewmodels="clr-namespace:N_m3u8DL_CLI.GUI.ViewModels"
         mc:Ignorable="d"
-        Title="设置" 
-        Height="550" Width="600"
+        Title="偏好设置"
+        Height="680" Width="760"
+        MinHeight="620" MinWidth="700"
         Background="{StaticResource BackgroundBrush}"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize">
-    
+        ResizeMode="CanResize">
+
     <Window.DataContext>
         <viewmodels:SettingsViewModel />
     </Window.DataContext>
-    
-    <Grid Margin="20">
+
+    <Window.Resources>
+        <Style x:Key="SettingLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,7" />
+        </Style>
+
+        <Style x:Key="SettingHint" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,5,0,0" />
+        </Style>
+
+        <Style x:Key="SettingsCard" TargetType="GroupBox">
+            <Setter Property="Background" Value="White" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="20" />
+            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="10">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <ContentPresenter ContentSource="Header" Margin="20,17,20,0" />
+                                <ContentPresenter Grid.Row="1" Margin="{TemplateBinding Padding}" />
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="82" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="70" />
         </Grid.RowDefinitions>
-        
-        <!-- 标题 -->
-        <TextBlock Grid.Row="0" Text="应用设置" FontSize="22" FontWeight="Bold" Margin="0,0,0,15" />
-        
-        <!-- 设置内容 -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+
+        <Border Grid.Row="0" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Grid Margin="24,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="偏好设置" FontSize="21" FontWeight="SemiBold" />
+                    <TextBlock Text="调整下载性能、网络与文件处理方式"
+                               FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,5,0,0" />
+                </StackPanel>
+                <Border Grid.Column="1" Background="{StaticResource AccentLightBrush}" CornerRadius="8"
+                        Padding="11,6" VerticalAlignment="Center">
+                    <TextBlock Text="本机配置" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource PrimaryBrush}" />
+                </Border>
+            </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" Margin="24,20,24,8" VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <!-- 基本设置 -->
-                <GroupBox Header="基本设置" Padding="10" Margin="0,0,0,15">
-                    <StackPanel>
-                        <!-- 默认保存路径 -->
-                        <TextBlock Text="默认保存位置:" Margin="0,0,0,5" />
-                        <Grid>
-                            <TextBox Text="{Binding DefaultSavePath}" Style="{StaticResource StandardTextBox}" Height="35" IsReadOnly="True" />
-                            <Button Content="浏览..." Width="60" Height="28" HorizontalAlignment="Right" Margin="0,0,5,0" Style="{StaticResource StandardButton}"
-                                    Command="{Binding BrowseFolderCommand}" />
-                        </Grid>
-                    </StackPanel>
+                <GroupBox Style="{StaticResource SettingsCard}">
+                    <GroupBox.Header>
+                        <StackPanel>
+                            <TextBlock Text="默认位置" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="所有新任务默认保存到此目录" Style="{StaticResource SettingHint}" />
+                        </StackPanel>
+                    </GroupBox.Header>
+                    <Grid>
+                        <TextBox Text="{Binding DefaultSavePath}" Style="{StaticResource StandardTextBox}"
+                                 IsReadOnly="True" Padding="12,8,82,8" />
+                        <Button Content="选择目录" Style="{StaticResource TextButton}"
+                                HorizontalAlignment="Right" Margin="0,2,3,2"
+                                Command="{Binding BrowseFolderCommand}" />
+                    </Grid>
                 </GroupBox>
-                
-                <!-- 下载设置 -->
-                <GroupBox Header="下载设置" Padding="10" Margin="0,0,0,15">
+
+                <GroupBox Style="{StaticResource SettingsCard}">
+                    <GroupBox.Header>
+                        <StackPanel>
+                            <TextBlock Text="下载性能" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="建议保留默认值；过高并发可能触发服务端限流" Style="{StaticResource SettingHint}" />
+                        </StackPanel>
+                    </GroupBox.Header>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="16" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        
-                        <!-- 线程设置 -->
+
                         <StackPanel Grid.Row="0" Grid.Column="0">
-                            <TextBlock Text="最大线程数:" Margin="0,0,0,5" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox Text="{Binding MaxThreads}" Style="{StaticResource StandardTextBox}" Width="100" />
-                                <TextBlock Text=" 个线程" VerticalAlignment="Center" Margin="5,0,0,0" />
-                            </StackPanel>
+                            <TextBlock Text="最大线程数" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding MaxThreads}" Style="{StaticResource StandardTextBox}" />
                         </StackPanel>
-                        
                         <StackPanel Grid.Row="0" Grid.Column="2">
-                            <TextBlock Text="最小线程数:" Margin="0,0,0,5" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox Text="{Binding MinThreads}" Style="{StaticResource StandardTextBox}" Width="100" />
-                                <TextBlock Text=" 个线程" VerticalAlignment="Center" Margin="5,0,0,0" />
-                            </StackPanel>
+                            <TextBlock Text="最小线程数" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding MinThreads}" Style="{StaticResource StandardTextBox}" />
                         </StackPanel>
-                        
-                        <!-- 重试设置 -->
-                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,15,0,0">
-                            <TextBlock Text="重试次数:" Margin="0,0,0,5" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox Text="{Binding RetryCount}" Style="{StaticResource StandardTextBox}" Width="100" />
-                                <TextBlock Text=" 次" VerticalAlignment="Center" Margin="5,0,0,0" />
-                            </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,16,0,0">
+                            <TextBlock Text="失败重试次数" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding RetryCount}" Style="{StaticResource StandardTextBox}" />
                         </StackPanel>
-                        
-                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,15,0,0">
-                            <TextBlock Text="超时时间:" Margin="0,0,0,5" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox Text="{Binding TimeOut}" Style="{StaticResource StandardTextBox}" Width="100" />
-                                <TextBlock Text=" 秒" VerticalAlignment="Center" Margin="5,0,0,0" />
-                            </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,16,0,0">
+                            <TextBlock Text="网络超时（秒）" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding TimeOut}" Style="{StaticResource StandardTextBox}" />
                         </StackPanel>
-                        
-                        <!-- 速度限制 -->
-                        <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,15,0,0">
-                            <TextBlock Text="下载速度上限 (0表示不限制):" Margin="0,0,0,5" />
-                            <StackPanel Orientation="Horizontal">
-                                <TextBox Text="{Binding MaxSpeed}" Style="{StaticResource StandardTextBox}" Width="100" />
-                                <TextBlock Text=" KB/s" VerticalAlignment="Center" Margin="5,0,0,0" />
-                            </StackPanel>
+                        <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,16,0,0">
+                            <TextBlock Text="速度上限（KB/s）" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding MaxSpeed}" Style="{StaticResource StandardTextBox}" />
+                            <TextBlock Text="输入 0 表示不限速" Style="{StaticResource SettingHint}" />
                         </StackPanel>
                     </Grid>
                 </GroupBox>
-                
-                <!-- 代理设置 -->
-                <GroupBox Header="代理设置" Padding="10" Margin="0,0,0,15">
-                    <StackPanel>
-                        <CheckBox Content="不使用系统代理" IsChecked="{Binding NoProxy}" Margin="0,0,0,10" />
-                        <TextBlock Text="代理地址 (如: http://127.0.0.1:8080):" Margin="0,0,0,5" />
-                        <TextBox Text="{Binding ProxyAddress}" Style="{StaticResource StandardTextBox}" />
-                    </StackPanel>
-                </GroupBox>
-                
-                <!-- 高级设置 -->
-                <GroupBox Header="高级设置" Padding="10">
-                    <StackPanel>
-                        <CheckBox Content="开启混流mp4的FastStart特性" IsChecked="{Binding EnableMuxFastStart}" Margin="0,0,0,10" />
-                        <CheckBox Content="开启二进制合并分片" IsChecked="{Binding EnableBinaryMerge}" Margin="0,0,0,10" />
-                        <CheckBox Content="下载后删除临时文件夹" IsChecked="{Binding EnableDelAfterDone}" Margin="0,0,0,10" />
-                        <CheckBox Content="关闭混流中的日期写入" IsChecked="{Binding DisableDateInfo}" Margin="0,0,0,10" />
-                    </StackPanel>
-                </GroupBox>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="14" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <GroupBox Grid.Column="0" Style="{StaticResource SettingsCard}">
+                        <GroupBox.Header>
+                            <StackPanel>
+                                <TextBlock Text="网络代理" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Text="按需配置 HTTP 或 SOCKS5 代理" Style="{StaticResource SettingHint}" />
+                            </StackPanel>
+                        </GroupBox.Header>
+                        <StackPanel>
+                            <CheckBox Content="不使用系统代理" IsChecked="{Binding NoProxy}" Margin="0,0,0,16" />
+                            <TextBlock Text="代理地址" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding ProxyAddress}" Style="{StaticResource StandardTextBox}" />
+                            <TextBlock Text="例如 http://127.0.0.1:8080" Style="{StaticResource SettingHint}" />
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Grid.Column="2" Style="{StaticResource SettingsCard}">
+                        <GroupBox.Header>
+                            <StackPanel>
+                                <TextBlock Text="文件处理" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Text="控制合并与临时文件行为" Style="{StaticResource SettingHint}" />
+                            </StackPanel>
+                        </GroupBox.Header>
+                        <StackPanel>
+                            <CheckBox Content="启用 MP4 FastStart" IsChecked="{Binding EnableMuxFastStart}" Margin="0,0,0,14" />
+                            <CheckBox Content="使用二进制合并" IsChecked="{Binding EnableBinaryMerge}" Margin="0,0,0,14" />
+                            <CheckBox Content="完成后删除临时文件" IsChecked="{Binding EnableDelAfterDone}" Margin="0,0,0,14" />
+                            <CheckBox Content="不写入录制日期" IsChecked="{Binding DisableDateInfo}" />
+                        </StackPanel>
+                    </GroupBox>
+                </Grid>
             </StackPanel>
         </ScrollViewer>
-        
-        <!-- 底部按钮 -->
-        <Grid Grid.Row="2" Margin="0,15,0,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="重置" Style="{StaticResource StandardButton}" Margin="0,0,10,0" Width="80"
+
+        <Border Grid.Row="2" Background="White" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Grid Margin="24,0">
+                <Button Content="恢复默认" Style="{StaticResource TextButton}"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
                         Command="{Binding ResetCommand}" />
-                <Button Content="取消" Style="{StaticResource StandardButton}" Margin="0,0,10,0" Width="80"
-                        Command="{Binding CancelCommand}" CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}}" />
-                <Button Content="保存" Style="{StaticResource AccentButton}" Width="80"
-                        Command="{Binding SaveCommand}" CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}}" />
-            </StackPanel>
-        </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button Content="取消" Style="{StaticResource StandardButton}" Width="84" Margin="0,0,10,0"
+                            Command="{Binding CancelCommand}"
+                            CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}}" />
+                    <Button Content="保存更改" Style="{StaticResource AccentButton}" Width="104"
+                            Command="{Binding SaveCommand}"
+                            CommandParameter="{Binding RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Window}}}" />
+                </StackPanel>
+            </Grid>
+        </Border>
     </Grid>
 </Window>

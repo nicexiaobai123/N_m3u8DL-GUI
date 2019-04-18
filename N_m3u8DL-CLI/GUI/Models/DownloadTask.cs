@@ -125,6 +125,7 @@ namespace N_m3u8DL_CLI.GUI.Models
             {
                 _status = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(StatusDisplay));
                 
                 // 触发状态变化事件
                 StatusChanged?.Invoke(this, EventArgs.Empty);
@@ -240,6 +241,29 @@ namespace N_m3u8DL_CLI.GUI.Models
             {
                 _endTime = value;
                 OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 面向界面展示的本地化任务状态。
+        /// </summary>
+        public string StatusDisplay
+        {
+            get
+            {
+                switch (Status)
+                {
+                    case TaskStatus.Ready: return "等待开始";
+                    case TaskStatus.Parsing: return "正在解析";
+                    case TaskStatus.Downloading: return "正在下载";
+                    case TaskStatus.Paused: return "已暂停";
+                    case TaskStatus.Merging: return "正在合并";
+                    case TaskStatus.Completed: return "已完成";
+                    case TaskStatus.Failed: return "下载失败";
+                    case TaskStatus.Deleting: return "正在删除";
+                    case TaskStatus.Deleted: return "已删除";
+                    default: return "未知状态";
+                }
             }
         }
 
