@@ -328,7 +328,7 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
                     RetryCount = 15;
                     TimeOut = 10;
                     MaxSpeed = 0;
-                    NoProxy = true; // 修改为默认禁用系统代理
+                    NoProxy = false; // 默认自动使用系统代理
                     ProxyAddress = "";
                     EnableBinaryMerge = false; // 修改为默认不启用二进制合并
                     EnableDelAfterDone = true;

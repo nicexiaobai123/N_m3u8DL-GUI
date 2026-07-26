@@ -17,6 +17,7 @@ namespace N_m3u8DL_CLI.GUI.Services
     /// </summary>
     public class DownloadService
     {
+        private const string BrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/138.0.0.0 Safari/537.36";
         private static readonly object _lockObj = new object();
         private static DownloadService _instance;
 
@@ -86,15 +87,28 @@ namespace N_m3u8DL_CLI.GUI.Services
                         
                         // 从应用设置中获取其他参数
                         var settings = SettingsManager.Instance.Settings;
+                        bool useCompatibilityTransport = RequiresCompatibilityTransport(task.Url);
+
+                        // 兼容通道会为每个分片启动一个独立请求。并发过高会触发 CDN 限流，
+                        // 造成大量超时与重试，实际速度反而更慢。
+                        int minThreads = settings.MinThreads;
+                        int maxThreads = settings.MaxThreads;
+                        int timeOut = settings.TimeOut;
+                        if (useCompatibilityTransport)
+                        {
+                            minThreads = Math.Max(1, Math.Min(minThreads, 4));
+                            maxThreads = Math.Max(minThreads, Math.Min(maxThreads, 8));
+                            timeOut = Math.Max(timeOut, 30);
+                        }
                         
-                        if (settings.MinThreads > 0)
-                            arguments.Add($"--minThreads {settings.MinThreads}");
+                        if (minThreads > 0)
+                            arguments.Add($"--minThreads {minThreads}");
                         
-                        if (settings.MaxThreads > 0)
-                            arguments.Add($"--maxThreads {settings.MaxThreads}");
+                        if (maxThreads > 0)
+                            arguments.Add($"--maxThreads {maxThreads}");
                         
-                        if (settings.TimeOut > 0)
-                            arguments.Add($"--timeOut {settings.TimeOut}");
+                        if (timeOut > 0)
+                            arguments.Add($"--timeOut {timeOut}");
                         
                         if (settings.RetryCount > 0)
                             arguments.Add($"--retryCount {settings.RetryCount}");
@@ -119,6 +133,12 @@ namespace N_m3u8DL_CLI.GUI.Services
                         
                         if (settings.DisableDateInfo)
                             arguments.Add("--disableDateInfo");
+
+                        // 使用浏览器请求头，并为已知启用防盗链的媒体服务器补充来源页。
+                        // 某些 CDN 在缺少 Referer 时会直接返回 HTTP 403。
+                        string requestHeaders = BuildRequestHeaders(task.Url);
+                        if (!string.IsNullOrEmpty(requestHeaders))
+                            arguments.Add($"--headers \"{requestHeaders}\"");
                         
                         // 添加URL
                         arguments.Add($"\"{task.Url}\"");
@@ -219,6 +239,32 @@ namespace N_m3u8DL_CLI.GUI.Services
             }
         }
 
+        private static bool RequiresCompatibilityTransport(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
+                return false;
+
+            string host = uri.Host ?? string.Empty;
+            return host.Equals("surrit.com", StringComparison.OrdinalIgnoreCase) ||
+                   host.EndsWith(".surrit.com", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// 构造兼容常见媒体 CDN 的请求头。
+        /// </summary>
+        private static string BuildRequestHeaders(string url)
+        {
+            var headers = new List<string>
+            {
+                $"User-Agent:{BrowserUserAgent}"
+            };
+
+            if (RequiresCompatibilityTransport(url))
+                headers.Add("Referer:https://missav.ai/");
+
+            return string.Join("|", headers);
+        }
+
         /// <summary>
         /// 从输出文本中更新任务信息
         /// </summary>
@@ -302,7 +348,11 @@ namespace N_m3u8DL_CLI.GUI.Services
             }
 
             // 解析出错信息
-            if (output.Contains("错误") || output.Contains("Error"))
+            if (output.Contains("(403)") || output.Contains("403 Forbidden") || output.Contains("已禁止"))
+            {
+                task.ErrorMessage = "服务器拒绝访问（HTTP 403），链接可能需要来源页、Cookie，或已经失效。";
+            }
+            else if (output.Contains("错误") || output.Contains("Error"))
             {
                 task.ErrorMessage = output;
             }

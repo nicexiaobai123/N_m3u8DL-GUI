@@ -11,6 +11,7 @@ namespace N_m3u8DL_CLI.GUI.Services
     /// </summary>
     public class SettingsManager
     {
+        private const int CurrentSettingsVersion = 2;
         private static readonly object _lockObj = new object();
         private static SettingsManager _instance;
         
@@ -86,6 +87,15 @@ namespace N_m3u8DL_CLI.GUI.Services
                         XmlSerializer serializer = new XmlSerializer(typeof(AppSettings));
                         Settings = (AppSettings)serializer.Deserialize(fs);
                     }
+
+                    // 旧版 GUI 默认禁用了系统代理，与 CLI 的默认行为相反。
+                    // 升级后恢复为自动使用系统代理，避免受保护媒体 CDN 直连限速。
+                    if (Settings.SettingsVersion < CurrentSettingsVersion)
+                    {
+                        Settings.NoProxy = false;
+                        Settings.SettingsVersion = CurrentSettingsVersion;
+                        SaveSettings();
+                    }
                 }
                 else
                 {
@@ -98,8 +108,9 @@ namespace N_m3u8DL_CLI.GUI.Services
                         RetryCount = 15,
                         TimeOut = 10,
                         MaxSpeed = 0,  // 不限速
-                        NoProxy = true, 
+                        NoProxy = false,
                         ProxyAddress = "",
+                        SettingsVersion = CurrentSettingsVersion,
                         EnableBinaryMerge = false, 
                         EnableDelAfterDone = true,
                         EnableMuxFastStart = true,
@@ -121,8 +132,9 @@ namespace N_m3u8DL_CLI.GUI.Services
                     RetryCount = 15,
                     TimeOut = 10,
                     MaxSpeed = 0,  // 不限速
-                    NoProxy = true, 
+                    NoProxy = false,
                     ProxyAddress = "",
+                    SettingsVersion = CurrentSettingsVersion,
                     EnableBinaryMerge = false, 
                     EnableDelAfterDone = true,
                     EnableMuxFastStart = true,
@@ -171,6 +183,11 @@ namespace N_m3u8DL_CLI.GUI.Services
     [Serializable]
     public class AppSettings
     {
+        /// <summary>
+        /// 设置结构版本，用于执行一次性兼容迁移。
+        /// </summary>
+        public int SettingsVersion { get; set; }
+
         /// <summary>
         /// 默认保存路径
         /// </summary>

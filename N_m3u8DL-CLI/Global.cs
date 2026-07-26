@@ -31,6 +31,197 @@ namespace N_m3u8DL_CLI
         public static bool NoProxy { get => noProxy; set => noProxy = value; }
         public static string UseProxyAddress { get => useProxyAddress; set => useProxyAddress = value; }
 
+        private const string CurlUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/138.0.0.0 Safari/537.36";
+
+        /// <summary>
+        /// 部分启用严格防盗链的 CDN 会拒绝 .NET Framework 的 HttpWebRequest，
+        /// 但接受系统 curl 的标准浏览器请求。仅对已确认不兼容的主机启用兼容传输。
+        /// </summary>
+        private static bool ShouldUseCurlTransport(string url)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
+                return false;
+
+            string host = uri.Host ?? string.Empty;
+            return host.Equals("surrit.com", StringComparison.OrdinalIgnoreCase) ||
+                   host.EndsWith(".surrit.com", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string FindCurlExecutable()
+        {
+            string appCurl = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "curl.exe");
+            if (File.Exists(appCurl))
+                return appCurl;
+
+            // Debug 配置为 x86；在 64 位 Windows 上需要通过 Sysnative 绕过文件系统重定向。
+            if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
+            {
+                string sysnativeCurl = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                    "Sysnative", "curl.exe");
+                if (File.Exists(sysnativeCurl))
+                    return sysnativeCurl;
+            }
+
+            string systemCurl = Path.Combine(Environment.SystemDirectory, "curl.exe");
+            if (File.Exists(systemCurl))
+                return systemCurl;
+
+            string system32Curl = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+                "System32", "curl.exe");
+            if (File.Exists(system32Curl))
+                return system32Curl;
+
+            return "curl.exe";
+        }
+
+        private static string QuoteProcessArgument(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+                return "\"\"";
+
+            return "\"" + value.Replace("\"", "\\\"") + "\"";
+        }
+
+        private static IEnumerable<string> BuildCurlHeaders(string url, string headers)
+        {
+            var result = new List<string>();
+            bool hasUserAgent = false;
+            bool hasReferer = false;
+
+            if (!string.IsNullOrWhiteSpace(headers))
+            {
+                foreach (string item in headers.Split('|'))
+                {
+                    string header = item?.Trim();
+                    if (string.IsNullOrEmpty(header))
+                        continue;
+
+                    int separatorIndex = header.IndexOf(':');
+                    string name = separatorIndex > 0 ? header.Substring(0, separatorIndex).Trim() : string.Empty;
+                    if (name.Equals("User-Agent", StringComparison.OrdinalIgnoreCase))
+                        hasUserAgent = true;
+                    if (name.Equals("Referer", StringComparison.OrdinalIgnoreCase))
+                        hasReferer = true;
+
+                    result.Add(header);
+                }
+            }
+
+            if (!hasUserAgent)
+                result.Add("User-Agent:" + CurlUserAgent);
+
+            if (!hasReferer && ShouldUseCurlTransport(url))
+                result.Add("Referer:https://missav.ai/");
+
+            return result;
+        }
+
+        private static void CurlDownloadFile(string url, string outputPath, string headers, int timeOut, long startByte = 0, long expectByte = -1)
+        {
+            int timeoutSeconds = Math.Max(5, (int)Math.Ceiling(timeOut / 1000d));
+            var arguments = new List<string>
+            {
+                "--location",
+                "--fail",
+                "--silent",
+                "--show-error",
+                "--connect-timeout", timeoutSeconds.ToString(),
+                "--max-time", timeoutSeconds.ToString(),
+                "--output", outputPath
+            };
+
+            if (NoProxy)
+            {
+                arguments.Add("--noproxy");
+                arguments.Add("*");
+            }
+            else if (!string.IsNullOrWhiteSpace(UseProxyAddress))
+            {
+                arguments.Add("--proxy");
+                arguments.Add(UseProxyAddress);
+            }
+            else
+            {
+                // curl 不会自动读取 WinINET/系统代理，因此显式同步 .NET 当前使用的系统代理。
+                try
+                {
+                    Uri targetUri = new Uri(url);
+                    IWebProxy systemProxy = WebRequest.DefaultWebProxy;
+                    Uri proxyUri = systemProxy?.GetProxy(targetUri);
+                    if (proxyUri != null && proxyUri != targetUri)
+                    {
+                        arguments.Add("--proxy");
+                        arguments.Add(proxyUri.AbsoluteUri);
+                    }
+                }
+                catch
+                {
+                    // 系统未配置代理时保持直连。
+                }
+            }
+
+            if (expectByte != -1)
+            {
+                arguments.Add("--range");
+                arguments.Add($"{startByte}-{startByte + expectByte - 1}");
+            }
+
+            foreach (string header in BuildCurlHeaders(url, headers))
+            {
+                arguments.Add("--header");
+                arguments.Add(header);
+            }
+
+            arguments.Add(url);
+
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = FindCurlExecutable(),
+                Arguments = string.Join(" ", arguments.Select(QuoteProcessArgument)),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true
+            };
+
+            using (var process = Process.Start(startInfo))
+            {
+                string error = process.StandardError.ReadToEnd();
+                if (!process.WaitForExit((timeoutSeconds + 5) * 1000))
+                {
+                    try { process.Kill(); } catch { }
+                    throw new TimeoutException("兼容网络请求超时。");
+                }
+
+                if (process.ExitCode != 0)
+                {
+                    if (File.Exists(outputPath))
+                        File.Delete(outputPath);
+                    throw new WebException($"兼容网络请求失败（curl exit {process.ExitCode}）：{error.Trim()}");
+                }
+            }
+        }
+
+        private static byte[] CurlDownloadFileToBytes(string url, string headers, int timeOut)
+        {
+            string tempPath = Path.Combine(Path.GetTempPath(), "N_m3u8DL-CLI-" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                CurlDownloadFile(url, tempPath, headers, timeOut);
+                return File.ReadAllBytes(tempPath);
+            }
+            finally
+            {
+                try
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+                catch { }
+            }
+        }
+
         // 控制应用程序模式：true=使用控制台模式，false=使用GUI模式
         private static bool forceConsoleMode = false;
         public static bool ForceConsoleMode { get => forceConsoleMode; set => forceConsoleMode = value; }
@@ -149,6 +340,9 @@ namespace N_m3u8DL_CLI
             {
                 try
                 {
+                    if (ShouldUseCurlTransport(url))
+                        return Encoding.UTF8.GetString(CurlDownloadFileToBytes(url, headers, TimeOut));
+
                 reProcess:
                     HttpWebRequest webRequest = (System.Net.HttpWebRequest)System.Net.WebRequest.Create(url);
                     webRequest.Method = "GET";
@@ -489,6 +683,9 @@ namespace N_m3u8DL_CLI
                 }
             }
 
+            if (ShouldUseCurlTransport(url))
+                return CurlDownloadFileToBytes(url, headers, timeOut);
+
         reProcess:
             byte[] arraryByte;
             HttpWebRequest req = (HttpWebRequest)WebRequest.Create(url);
@@ -602,6 +799,14 @@ namespace N_m3u8DL_CLI
                     File.Delete(path);
                 if (shouldStop)
                     return;
+
+                if (ShouldUseCurlTransport(url))
+                {
+                    CurlDownloadFile(url, path, headers, timeOut, startByte, expectByte);
+                    if (File.Exists(path))
+                        BYTEDOWN += new FileInfo(path).Length;
+                    return;
+                }
 
                 reProcess:
                 HttpWebRequest request = WebRequest.Create(url) as HttpWebRequest;
