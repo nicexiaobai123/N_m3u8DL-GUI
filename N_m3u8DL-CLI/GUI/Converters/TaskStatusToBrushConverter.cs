@@ -13,30 +13,46 @@ namespace N_m3u8DL_CLI.GUI
     {
         public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
+            Color selectedColor = Colors.Gray;
+
             if (value is DownloadTask.TaskStatus status)
             {
                 switch (status)
                 {
                     case DownloadTask.TaskStatus.Ready:
-                        return new SolidColorBrush(Colors.Gray);
+                        selectedColor = Colors.Gray;
+                        break;
                     case DownloadTask.TaskStatus.Parsing:
-                        return new SolidColorBrush(Colors.Blue);
+                        selectedColor = Colors.Blue;
+                        break;
                     case DownloadTask.TaskStatus.Downloading:
-                        return new SolidColorBrush((Color)App.Current.Resources["PrimaryColor"]);
+                        selectedColor = (Color)App.Current.Resources["PrimaryColor"];
+                        break;
                     case DownloadTask.TaskStatus.Paused:
-                        return new SolidColorBrush(Colors.Orange);
+                        selectedColor = Colors.Orange;
+                        break;
                     case DownloadTask.TaskStatus.Completed:
-                        return new SolidColorBrush((Color)App.Current.Resources["SuccessColor"]);
+                        selectedColor = (Color)App.Current.Resources["SuccessColor"];
+                        break;
                     case DownloadTask.TaskStatus.Failed:
-                        return new SolidColorBrush((Color)App.Current.Resources["ErrorColor"]);
+                        selectedColor = (Color)App.Current.Resources["ErrorColor"];
+                        break;
                     case DownloadTask.TaskStatus.Deleted:
-                        return new SolidColorBrush(Colors.Gray);
+                        selectedColor = Colors.Gray;
+                        break;
                     default:
-                        return new SolidColorBrush(Colors.Gray);
+                        selectedColor = Colors.Gray;
+                        break;
                 }
             }
-            
-            return new SolidColorBrush(Colors.Gray);
+
+            // 如果参数指明只需要 Color 结构 (例如用来设定有半透明度的 Brush 背景)
+            if (parameter != null && parameter.ToString() == "ColorOnly")
+            {
+                return selectedColor;
+            }
+
+            return new SolidColorBrush(selectedColor);
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

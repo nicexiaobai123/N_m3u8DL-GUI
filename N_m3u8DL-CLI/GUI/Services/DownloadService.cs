@@ -21,6 +21,9 @@ namespace N_m3u8DL_CLI.GUI.Services
         private static readonly object _lockObj = new object();
         private static DownloadService _instance;
 
+        // 任务状态刷新事件委托，用于通知 MainViewModel 立刻将完成的任务状态持久化保存
+        public event Action TaskStatusChanged;
+
         // 存储所有下载任务的字典
         private Dictionary<string, CancellationTokenSource> _downloadTokens;
         
@@ -92,7 +95,7 @@ namespace N_m3u8DL_CLI.GUI.Services
                         // 兼容通道会为每个分片启动一个独立请求。并发过高会触发 CDN 限流，
                         // 造成大量超时与重试，实际速度反而更慢。
                         int minThreads = settings.MinThreads;
-                        int maxThreads = settings.MaxThreads;
+                        int maxThreads = (task.MaxThreads > 0) ? (int)task.MaxThreads : settings.MaxThreads;
                         int timeOut = settings.TimeOut;
                         if (useCompatibilityTransport)
                         {
@@ -113,14 +116,18 @@ namespace N_m3u8DL_CLI.GUI.Services
                         if (settings.RetryCount > 0)
                             arguments.Add($"--retryCount {settings.RetryCount}");
                         
-                        if (settings.MaxSpeed > 0)
-                            arguments.Add($"--maxSpeed {settings.MaxSpeed}");
+                        // 优先采用任务级限速配置
+                        long maxSpeed = (task.MaxSpeed > 0) ? task.MaxSpeed : settings.MaxSpeed;
+                        if (maxSpeed > 0)
+                            arguments.Add($"--maxSpeed {maxSpeed}");
                         
                         if (settings.NoProxy)
                             arguments.Add("--noProxy");
                         
-                        if (!string.IsNullOrEmpty(settings.ProxyAddress))
-                            arguments.Add($"--proxyAddress {settings.ProxyAddress}");
+                        // 优先采用任务级代理配置
+                        string proxyAddress = !string.IsNullOrEmpty(task.ProxyAddress) ? task.ProxyAddress : settings.ProxyAddress;
+                        if (!string.IsNullOrEmpty(proxyAddress))
+                            arguments.Add($"--proxyAddress \"{proxyAddress}\"");
                         
                         if (settings.EnableBinaryMerge)
                             arguments.Add("--enableBinaryMerge");
@@ -134,9 +141,8 @@ namespace N_m3u8DL_CLI.GUI.Services
                         if (settings.DisableDateInfo)
                             arguments.Add("--disableDateInfo");
 
-                        // 使用浏览器请求头，并为已知启用防盗链的媒体服务器补充来源页。
-                        // 某些 CDN 在缺少 Referer 时会直接返回 HTTP 403。
-                        string requestHeaders = BuildRequestHeaders(task.Url);
+                        // 优先采用任务级 Headers 伪装
+                        string requestHeaders = !string.IsNullOrEmpty(task.Headers) ? task.Headers : BuildRequestHeaders(task.Url);
                         if (!string.IsNullOrEmpty(requestHeaders))
                             arguments.Add($"--headers \"{requestHeaders}\"");
                         
@@ -206,6 +212,8 @@ namespace N_m3u8DL_CLI.GUI.Services
                                 }
                                 
                                 task.EndTime = DateTime.Now;
+                                // 顺利跑完，触发全局回盘
+                                TaskStatusChanged?.Invoke();
                             }
                         }
                         
@@ -215,6 +223,8 @@ namespace N_m3u8DL_CLI.GUI.Services
                         task.Status = DownloadTask.TaskStatus.Failed;
                         task.ErrorMessage = ex.Message;
                         task.EndTime = DateTime.Now;
+                        // 发生异常，触发全局回盘
+                        TaskStatusChanged?.Invoke();
                     }
                     finally
                     {
@@ -236,6 +246,8 @@ namespace N_m3u8DL_CLI.GUI.Services
                 task.ErrorMessage = ex.Message;
                 task.EndTime = DateTime.Now;
                 _downloadTokens.Remove(task.Id);
+                // 外层异常，触发全局回盘
+                TaskStatusChanged?.Invoke();
             }
         }
 

@@ -132,7 +132,7 @@ namespace N_m3u8DL_CLI
             p.StartInfo.Arguments = args;//参数(这里就是FFMPEG的参数了)
             p.StartInfo.UseShellExecute = false;//不使用操作系统外壳程序启动线程(一定为FALSE,详细的请看MSDN)
             p.StartInfo.RedirectStandardError = true;//把外部程序错误输出写到StandardError流中(这个一定要注意,FFMPEG的所有输出信息,都为错误输出流,用StandardOutput是捕获不到任何消息的...这是我耗费了2个多月得出来的经验...mencoder就是用standardOutput来捕获的)
-            p.StartInfo.CreateNoWindow = false;//不创建进程窗口
+            p.StartInfo.CreateNoWindow = true;//静默无窗口化转码合并，100% 告别黑色 CMD 视窗弹窗
             p.ErrorDataReceived += new DataReceivedEventHandler(Output);//外部程序(这里是FFMPEG)输出流时候产生的事件,这里是把流的处理过程转移到下面的方法中,详细请查阅MSDN
             p.StartInfo.StandardErrorEncoding = Encoding.UTF8;
             p.Start();//启动线程

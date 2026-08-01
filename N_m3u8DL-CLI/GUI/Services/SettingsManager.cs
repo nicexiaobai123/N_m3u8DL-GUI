@@ -110,6 +110,7 @@ namespace N_m3u8DL_CLI.GUI.Services
                         MaxSpeed = 0,  // 不限速
                         NoProxy = false,
                         ProxyAddress = "",
+                        Headers = "", // 默认 Headers 为空
                         SettingsVersion = CurrentSettingsVersion,
                         EnableBinaryMerge = false, 
                         EnableDelAfterDone = true,
@@ -134,6 +135,7 @@ namespace N_m3u8DL_CLI.GUI.Services
                     MaxSpeed = 0,  // 不限速
                     NoProxy = false,
                     ProxyAddress = "",
+                    Headers = "", // 默认 Headers 为空
                     SettingsVersion = CurrentSettingsVersion,
                     EnableBinaryMerge = false, 
                     EnableDelAfterDone = true,
@@ -227,6 +229,11 @@ namespace N_m3u8DL_CLI.GUI.Services
         /// 自定义代理地址
         /// </summary>
         public string ProxyAddress { get; set; }
+
+        /// <summary>
+        /// 全局自定义 Headers 伪装
+        /// </summary>
+        public string Headers { get; set; }
         
         /// <summary>
         /// 启用二进制合并

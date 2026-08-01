@@ -41,6 +41,16 @@ namespace N_m3u8DL_CLI.GUI.Models
         private DateTime _endTime;
         private StringBuilder _logBuilder;
 
+        // UI 渲染高频防抖限流计时器（商业级限频）
+        private long _lastUiNotifyTick = 0;
+        private const long NotifyIntervalTicks = 120 * 10000; // 120 毫秒限频周期 (1ms = 10000 ticks)
+
+        // 新增 4 个高级参数，用于商业化专业配置
+        private string _headers;
+        private string _proxyAddress;
+        private uint _maxThreads = 32;
+        private long _maxSpeed = 0;
+
         public DownloadTask()
         {
             Id = Guid.NewGuid().ToString();
@@ -48,6 +58,58 @@ namespace N_m3u8DL_CLI.GUI.Models
             Status = TaskStatus.Ready;
             Progress = 0;
             _logBuilder = new StringBuilder();
+        }
+
+        /// <summary>
+        /// 自定义请求伪装 Headers
+        /// </summary>
+        public string Headers
+        {
+            get => _headers;
+            set
+            {
+                _headers = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 自定义代理网络地址
+        /// </summary>
+        public string ProxyAddress
+        {
+            get => _proxyAddress;
+            set
+            {
+                _proxyAddress = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 并发下载最大线程数
+        /// </summary>
+        public uint MaxThreads
+        {
+            get => _maxThreads;
+            set
+            {
+                _maxThreads = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 单任务下载限速 (KB/s)
+        /// </summary>
+        public long MaxSpeed
+        {
+            get => _maxSpeed;
+            set
+            {
+                _maxSpeed = value;
+                OnPropertyChanged();
+            }
         }
 
         /// <summary>
@@ -138,15 +200,23 @@ namespace N_m3u8DL_CLI.GUI.Models
         public event EventHandler StatusChanged;
 
         /// <summary>
-        /// 下载进度 (0-100)
+        /// 下载进度 (0-100) (支持 120ms UI 限频防抖)
         /// </summary>
         public double Progress
         {
             get => _progress;
             set
             {
+                if (Math.Abs(_progress - value) < 0.01) return;
                 _progress = value;
-                OnPropertyChanged();
+                
+                long currentTick = DateTime.UtcNow.Ticks;
+                // 如果完成了 (100) 或者距离上次通知超过 120 毫秒，则派发属性改变通知
+                if (value >= 100 || (currentTick - _lastUiNotifyTick) >= NotifyIntervalTicks)
+                {
+                    _lastUiNotifyTick = currentTick;
+                    OnPropertyChanged();
+                }
             }
         }
 
@@ -165,7 +235,7 @@ namespace N_m3u8DL_CLI.GUI.Models
         }
 
         /// <summary>
-        /// 已下载大小 (字节)
+        /// 已下载大小 (字节) (与 Progress 共用 UI 限频)
         /// </summary>
         public long DownloadedSize
         {
@@ -173,13 +243,18 @@ namespace N_m3u8DL_CLI.GUI.Models
             set
             {
                 _downloadedSize = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(FormattedDownloadedSize));
+                
+                long currentTick = DateTime.UtcNow.Ticks;
+                if (_progress >= 100 || (currentTick - _lastUiNotifyTick) >= NotifyIntervalTicks)
+                {
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(FormattedDownloadedSize));
+                }
             }
         }
 
         /// <summary>
-        /// 下载速度 (KB/s)
+        /// 下载速度 (KB/s) (与 Progress 共用 UI 限频)
         /// </summary>
         public double Speed
         {
@@ -187,8 +262,13 @@ namespace N_m3u8DL_CLI.GUI.Models
             set
             {
                 _speed = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(FormattedSpeed));
+                
+                long currentTick = DateTime.UtcNow.Ticks;
+                if (value <= 0 || _progress >= 100 || (currentTick - _lastUiNotifyTick) >= NotifyIntervalTicks)
+                {
+                    OnPropertyChanged();
+                    OnPropertyChanged(nameof(FormattedSpeed));
+                }
             }
         }
 

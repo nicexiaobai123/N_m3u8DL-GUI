@@ -25,6 +25,169 @@
         <local:PageNumberToBrushConverter x:Key="PageNumberToBrushConverter" />
         <local:PageNumberToForegroundConverter x:Key="PageNumberToForegroundConverter" />
 
+        <!-- 全局绝对免疫 Windows 暗色系统劫持的高清雪白 ToolTip 气泡卡片样式 -->
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#E3DED4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="#FFFFFF" 
+                                BorderBrush="#E3DED4" 
+                                BorderThickness="1" 
+                                CornerRadius="5" 
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#24231F" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 全局绝对免疫污染的路径卡片展示样式 (白底黑字，强制死绑定，拒绝任何父级暗色样式侵入) -->
+        <Style x:Key="ExclusivePathCard" TargetType="Border">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinHeight" Value="40" />
+            <Setter Property="Padding" Value="12,0" />
+        </Style>
+
+        <!-- 极致奢华极简隐藏式滚动条，宽度仅 6 像素，零系统色干扰 -->
+        <Style x:Key="MutedScrollbarThumb" TargetType="Thumb">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border x:Name="ThumbBorder" Background="#CFCABF" CornerRadius="3" Opacity="0.45" SnapsToDevicePixels="True" />
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ThumbBorder" Property="Background" Value="{StaticResource PrimaryBrush}" />
+                                <Setter TargetName="ThumbBorder" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        
+        <Style x:Key="MutedScrollbar" TargetType="ScrollBar">
+            <Setter Property="Width" Value="6" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid x:Name="Bg" Background="Transparent" SnapsToDevicePixels="true">
+                            <Track x:Name="PART_Track" IsDirectionReversed="true" IsEnabled="{TemplateBinding IsEnabled}">
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource MutedScrollbarThumb}" />
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MutedScrollViewer" TargetType="ScrollViewer">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollViewer">
+                        <Grid x:Name="Grid" Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Column="0" CanContentScroll="{TemplateBinding CanContentScroll}" />
+                            <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}" Style="{StaticResource MutedScrollbar}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" ViewportSize="{TemplateBinding ViewportHeight}" HorizontalAlignment="Right" Margin="2,0,0,0" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- 高级雪佛龙卡片 Expander 样式 -->
+        <Style x:Key="CommercialExpander" TargetType="Expander">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
+                            <DockPanel>
+                                <!-- 头部卡片条 -->
+                                <ToggleButton x:Name="HeaderButton" DockPanel.Dock="Top" MinHeight="36" IsChecked="{Binding IsExpanded, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}" Background="Transparent" BorderThickness="0" Cursor="Hand">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border x:Name="HeaderBorder" Background="Transparent" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,14,0,8">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="Auto" />
+                                                    </Grid.ColumnDefinitions>
+                                                    
+                                                    <ContentPresenter Grid.Column="0" ContentSource="Content" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                                                    
+                                                    <!-- 雪佛龙精致箭头 -->
+                                                    <Path x:Name="Arrow" Grid.Column="1" Width="10" Height="6" Stretch="Fill" Stroke="#77736B" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 1 1 L 5 5 L 9 1" RenderTransformOrigin="0.5,0.5" VerticalAlignment="Center" Margin="8,0,0,0">
+                                                        <Path.RenderTransform>
+                                                            <RotateTransform Angle="0" />
+                                                        </Path.RenderTransform>
+                                                    </Path>
+                                                </Grid>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <!-- 悬停时箭头颜色高亮 -->
+                                                    <Setter TargetName="Arrow" Property="Stroke" Value="{StaticResource PrimaryBrush}" />
+                                                </Trigger>
+                                                <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Arrow" Property="Stroke" Value="{StaticResource PrimaryBrush}" />
+                                                    <Setter TargetName="Arrow" Property="RenderTransform">
+                                                        <Setter.Value>
+                                                            <RotateTransform Angle="180" />
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                    
+                                    <!-- 头部内容 -->
+                                    <TextBlock Text="配置高级专业参数选项" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource MutedTextBrush}" />
+                                </ToggleButton>
+                                
+                                <!-- 内容展开卡片区：自带超柔和暖沙背景 -->
+                                <Border x:Name="ExpandSiteBorder" DockPanel.Dock="Bottom" Visibility="Collapsed" Background="#FAF9F6" CornerRadius="0,0,8,8" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0" Padding="12,12,12,16">
+                                    <ContentPresenter x:Name="ExpandSite" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Margin="0" />
+                                </Border>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="ExpandSiteBorder" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SectionLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -63,8 +226,7 @@
 
         <Style x:Key="CommercialProgressBar" TargetType="ProgressBar">
             <Setter Property="Height" Value="6" />
-            <Setter Property="Background" Value="#ECE8E0" />
-            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}" />
+            <Setter Property="Background" Value="#EDEAE4" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -73,8 +235,15 @@
                             <Grid x:Name="PART_Track">
                                 <Rectangle x:Name="PART_Indicator"
                                            HorizontalAlignment="Left"
-                                           Fill="{TemplateBinding Foreground}"
-                                           RadiusX="3" RadiusY="3" />
+                                           RadiusX="3" RadiusY="3">
+                                    <Rectangle.Fill>
+                                        <!-- 高级渐变色：从浅橘微红平滑渐变到经典主色，极富商业科技感 -->
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                            <GradientStop Color="#FFA07A" Offset="0" />
+                                            <GradientStop Color="{StaticResource PrimaryColor}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
                             </Grid>
                         </Border>
                     </ControlTemplate>
@@ -93,11 +262,15 @@
 
         <DataTemplate x:Key="DownloadTaskTemplate" DataType="{x:Type models:DownloadTask}">
             <Border x:Name="TaskCard"
-                    Margin="0,0,0,10" Padding="16,14"
+                    Margin="4,3,4,10" Padding="16,14"
                     Background="White"
                     BorderBrush="{StaticResource BorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="9">
+                    CornerRadius="9"
+                    RenderTransformOrigin="0.5,0.5">
+                <Border.RenderTransform>
+                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                </Border.RenderTransform>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="42" />
@@ -105,12 +278,13 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
+                    <!-- 精致的播放微标 -->
                     <Border Grid.Column="0" Width="34" Height="34" CornerRadius="8"
                             Background="{StaticResource AccentLightBrush}"
                             VerticalAlignment="Top">
-                        <Path Width="15" Height="17" Stretch="Fill"
+                        <Path Width="12" Height="14" Stretch="Fill"
                               Fill="{StaticResource PrimaryBrush}"
-                              Data="M2,0 L10,0 L15,5 L15,17 L2,17 Z M10,0 L10,5 L15,5 M5,9 L12,9 M5,12 L12,12" />
+                              Data="M2,0 L14,7 L2,14 Z" />
                     </Border>
 
                     <Grid Grid.Column="1" Margin="10,0,18,0">
@@ -127,14 +301,22 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="{Binding Name}"
                                        FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{StaticResource ForegroundBrush}"
                                        TextTrimming="CharacterEllipsis" />
-                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
-                                <Ellipse Width="7" Height="7" Margin="0,0,6,0"
-                                         Fill="{Binding Status, Converter={StaticResource TaskStatusToBrushConverter}}" />
-                                <TextBlock Text="{Binding StatusDisplay}"
-                                           FontSize="12" FontWeight="SemiBold"
-                                           Foreground="{Binding Status, Converter={StaticResource TaskStatusToBrushConverter}}" />
-                            </StackPanel>
+                            
+                            <!-- 精巧胶囊 Badges 状态盒：10% 背景色搭配 100% 同色前景色 -->
+                            <Border Grid.Column="1" CornerRadius="10" Padding="8,3" Margin="12,0,0,0" VerticalAlignment="Center">
+                                <Border.Background>
+                                    <SolidColorBrush Color="{Binding Status, Converter={StaticResource TaskStatusToBrushConverter}, ConverterParameter=ColorOnly}" Opacity="0.09" />
+                                </Border.Background>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse Width="6" Height="6" Margin="0,0,5,0" VerticalAlignment="Center"
+                                             Fill="{Binding Status, Converter={StaticResource TaskStatusToBrushConverter}}" />
+                                    <TextBlock Text="{Binding StatusDisplay}"
+                                               FontSize="11" FontWeight="Bold" VerticalAlignment="Center"
+                                               Foreground="{Binding Status, Converter={StaticResource TaskStatusToBrushConverter}}" />
+                                </StackPanel>
+                            </Border>
                         </Grid>
 
                         <Grid Grid.Row="1" Margin="0,10,0,0">
@@ -163,7 +345,8 @@
                         </Grid>
                     </Grid>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- 操作面板，平时隐约优雅呈现 (Opacity="0.45")，给予明确提示，Hover 时 100% 聚焦亮起 -->
+                    <StackPanel x:Name="ActionPanel" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Opacity="0.45">
                         <Button Content="暂停 / 继续" Style="{StaticResource TextButton}"
                                 Command="{Binding DataContext.PauseResumeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 CommandParameter="{Binding}" />
@@ -177,6 +360,31 @@
                     </StackPanel>
                 </Grid>
             </Border>
+            <DataTemplate.Triggers>
+                <!-- 鼠标悬浮在卡片上时的触觉反馈：悬浮微卡片上浮(动静自如) & 操作按钮平滑淡入 -->
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ActionPanel" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.2" />
+                                <DoubleAnimation Storyboard.TargetName="TaskCard" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.006" Duration="0:0:0.15" />
+                                <DoubleAnimation Storyboard.TargetName="TaskCard" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.006" Duration="0:0:0.15" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetName="ActionPanel" Storyboard.TargetProperty="Opacity" To="0.45" Duration="0:0:0.2" />
+                                <DoubleAnimation Storyboard.TargetName="TaskCard" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.15" />
+                                <DoubleAnimation Storyboard.TargetName="TaskCard" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.15" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                    <Setter TargetName="TaskCard" Property="BorderBrush" Value="{StaticResource PrimaryLightBrush}" />
+                    <Setter TargetName="TaskCard" Property="Background" Value="#FCFAF7" />
+                </Trigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </Window.Resources>
 
@@ -224,52 +432,23 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Simple task composer -->
+            <!-- 商业化高规格任务编辑器 (DockPanel 置底吸附 + 内部流式自适应 ScrollViewer，完美避免高度截断与杂乱局部滚动条) -->
             <Border Grid.Column="0" Background="White" BorderBrush="{StaticResource BorderBrush}"
                     BorderThickness="1" CornerRadius="11" Padding="22">
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="14" ShadowDepth="2" Opacity="0.06" Color="#2B251F" />
                 </Border.Effect>
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <StackPanel Grid.Row="0" Margin="0,0,0,22">
-                        <TextBlock Text="新建下载" FontSize="21" FontWeight="SemiBold" />
+                <DockPanel LastChildFill="True">
+                    
+                    <!-- [标题栏] 总是置顶 -->
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,20">
+                        <TextBlock Text="新建下载" FontSize="21" FontWeight="SemiBold" Foreground="{StaticResource ForegroundBrush}" />
                         <TextBlock Text="粘贴媒体地址，剩下的交给下载器。"
                                    FontSize="12" Foreground="{StaticResource MutedTextBrush}" Margin="0,6,0,0" />
                     </StackPanel>
 
-                    <StackPanel Grid.Row="1">
-                        <TextBlock Text="媒体链接" Style="{StaticResource SectionLabel}" />
-                        <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
-                                 Style="{StaticResource UrlTextBox}"
-                                 ToolTip="输入 m3u8 播放列表地址" />
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="2" Margin="0,17,0,0">
-                        <TextBlock Text="保存到" Style="{StaticResource SectionLabel}" />
-                        <Grid>
-                            <TextBox Text="{Binding SavePath}" Style="{StaticResource StandardTextBox}"
-                                     IsReadOnly="True" Padding="12,8,78,8" />
-                            <Button Content="更改" Style="{StaticResource TextButton}"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,2,3,2"
-                                    Command="{Binding BrowseFolderCommand}" />
-                        </Grid>
-                    </StackPanel>
-
-                    <StackPanel Grid.Row="3" Margin="0,17,0,0">
-                        <TextBlock Text="文件名（可选）" Style="{StaticResource SectionLabel}" />
-                        <TextBox Text="{Binding SaveFileName}" Style="{StaticResource StandardTextBox}" />
-                    </StackPanel>
-
-                    <Border Grid.Row="5" Margin="0,22,0,0" Padding="0,18,0,0"
+                    <!-- [按钮面板] 总是牢牢吸附置底 -->
+                    <Border DockPanel.Dock="Bottom" Margin="0,15,0,0" Padding="0,18,0,0"
                             BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
                         <StackPanel>
                             <Button Content="创建下载任务" Height="44"
@@ -280,7 +459,78 @@
                                        FontSize="11" Foreground="{StaticResource SubtleTextBrush}" />
                         </StackPanel>
                     </Border>
-                </Grid>
+
+                    <!-- [中间流式滚动表单] 充满残余所有空间，应用极细静音隐藏滚动条，拒绝系统原生宽条 -->
+                    <ScrollViewer Style="{StaticResource MutedScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                        <StackPanel Margin="0,0,4,0">
+                            
+                            <!-- 媒体链接 -->
+                            <StackPanel Margin="0,0,0,16">
+                                <TextBlock Text="媒体链接" Style="{StaticResource SectionLabel}" />
+                                <TextBox Text="{Binding Url, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource UrlTextBox}"
+                                         ToolTip="输入 m3u8 播放列表地址" />
+                            </StackPanel>
+
+                            <!-- 保存路径 (黄金并立 Side-by-Side + 独创只读卡片盒 + 悬停气泡全路径，彻底避免换行、置灰、黑条，100% 高对比清晰呈现) -->
+                            <StackPanel Margin="0,0,0,16">
+                                <TextBlock Text="保存到" Style="{StaticResource SectionLabel}" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="8" />
+                                        <ColumnDefinition Width="64" />
+                                    </Grid.ColumnDefinitions>
+                                    
+                                    <!-- 针对 Windows 暗色模式系统的主动防御型只读路径卡片 (硬编码纯色画刷 + 显式解除系统皮肤挂钩，在暗色/亮色系统下均 100% 强制纯白底、深煤黑字呈现) -->
+                                    <Border Grid.Column="0" 
+                                            OverridesDefaultStyle="True"
+                                            Height="40" MinHeight="40"
+                                            CornerRadius="7"
+                                            BorderThickness="1"
+                                            ToolTip="{Binding SavePath}">
+                                        <Border.Background>
+                                            <SolidColorBrush Color="#FFFFFF" />
+                                        </Border.Background>
+                                        <Border.BorderBrush>
+                                            <SolidColorBrush Color="#E3DED4" />
+                                        </Border.BorderBrush>
+                                        <Grid Margin="12,0">
+                                            <!-- 水平右靠齐，强制深煤黑高对比色，超长自动 ellipsis 截断 -->
+                                            <TextBlock Text="{Binding SavePath}" 
+                                                       HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center"
+                                                       FontSize="13"
+                                                       FontFamily="{StaticResource AppFontFamily}"
+                                                       TextTrimming="CharacterEllipsis">
+                                                <TextBlock.Foreground>
+                                                    <SolidColorBrush Color="#24231F" />
+                                                </TextBlock.Foreground>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Border>
+                                    
+                                    <!-- 极简对齐“更改”按钮 -->
+                                    <Button Grid.Column="2" Content="更改" 
+                                            Style="{StaticResource StandardButton}"
+                                            Height="40" MinHeight="40" Padding="0"
+                                            Background="White"
+                                            BorderBrush="{StaticResource BorderBrush}"
+                                            Foreground="{StaticResource PrimaryBrush}"
+                                            Command="{Binding BrowseFolderCommand}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- 文件名 -->
+                            <StackPanel Margin="0,0,0,18">
+                                <TextBlock Text="文件名（可选）" Style="{StaticResource SectionLabel}" />
+                                <TextBox Text="{Binding SaveFileName}" Style="{StaticResource StandardTextBox}" />
+                            </StackPanel>
+                            
+                        </StackPanel>
+                    </ScrollViewer>
+                    
+                </DockPanel>
             </Border>
 
             <!-- Task queue -->
@@ -334,7 +584,8 @@
                                     <Setter Property="Template">
                                         <Setter.Value>
                                             <ControlTemplate TargetType="ListViewItem">
-                                                <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="9">
+                                                <!-- 解锁边界：显式禁用裁剪，让内部卡片缩放与高光边框完美膨胀溢出呈现 -->
+                                                <Border x:Name="ItemBorder" Background="Transparent" CornerRadius="9" ClipToBounds="False">
                                                     <ContentPresenter />
                                                 </Border>
                                                 <ControlTemplate.Triggers>
@@ -353,19 +604,32 @@
                             </ListView.ItemContainerStyle>
                         </ListView>
 
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center"
-                                    Visibility="{Binding DownloadTasks.Count, Converter={StaticResource ZeroToVisibilityConverter}, ConverterParameter=true}">
-                            <Border Width="52" Height="52" CornerRadius="13" Background="{StaticResource SurfaceMutedBrush}"
-                                    HorizontalAlignment="Center">
-                                <Path Width="21" Height="21" Stretch="Fill" Stroke="{StaticResource MutedTextBrush}" StrokeThickness="1.5"
-                                      Data="M1,3 L7,3 L9,6 L20,6 L20,19 L1,19 Z M10.5,9 L10.5,15 M7.5,12 L10.5,15 L13.5,12" />
-                            </Border>
-                            <TextBlock Text="队列还是空的" FontSize="15" FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" Margin="0,14,0,0" />
-                            <TextBlock Text="从左侧创建第一个下载任务"
-                                       Foreground="{StaticResource MutedTextBrush}" FontSize="12"
-                                       HorizontalAlignment="Center" Margin="0,5,0,0" />
-                        </StackPanel>
+                        <!-- 精美空状态区域 (增加绝对安全的垂直对齐，确保按钮在各类拉伸状态下绝不发生任何截断) -->
+                        <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,30"
+                              Visibility="{Binding DownloadTasks.Count, Converter={StaticResource ZeroToVisibilityConverter}, ConverterParameter=true}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <Border Width="58" Height="58" CornerRadius="16" Background="{StaticResource SurfaceMutedBrush}"
+                                        HorizontalAlignment="Center" Margin="0,0,0,16">
+                                    <Path Width="22" Height="22" Stretch="Fill" Stroke="{StaticResource MutedTextBrush}" StrokeThickness="1.5"
+                                          Data="M1,3 L7,3 L9,6 L20,6 L20,19 L1,19 Z M10.5,9 L10.5,15 M7.5,12 L10.5,15 L13.5,12" />
+                                </Border>
+                                <TextBlock Text="下载队列空空如也" FontSize="16" FontWeight="SemiBold"
+                                           Foreground="{StaticResource ForegroundBrush}"
+                                           HorizontalAlignment="Center" Margin="0,0,0,6" />
+                                <TextBlock Text="请在左侧创建第一个媒体下载任务，或者直接："
+                                           Foreground="{StaticResource MutedTextBrush}" FontSize="12"
+                                           HorizontalAlignment="Center" Margin="0,0,0,16" />
+                                
+                                <!-- 商业化一键高亮引导胶囊 (增加明确的内边距，移除任何边框干预，100% 优雅舒展呈现) -->
+                                <Button Content="📋 快速从剪贴板粘贴并启动" Height="40" Padding="20,0"
+                                        Style="{StaticResource StandardButton}"
+                                        Background="{StaticResource AccentLightBrush}"
+                                        BorderBrush="{StaticResource PrimaryLightBrush}"
+                                        Foreground="{StaticResource PrimaryBrush}"
+                                        Command="{Binding PasteAndAddDownloadCommand}"
+                                        HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
 
                     <Grid Grid.Row="2" Margin="0,10,0,0">

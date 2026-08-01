@@ -8,7 +8,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net;
+using System.Net.Http;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -26,6 +28,74 @@ namespace N_m3u8DL_CLI
         public static bool HadReadInfo = false;
         private static bool noProxy = false;
         private static string useProxyAddress = "";
+
+        // 动态代理转发器，让 HttpClient 单例支持动态切换代理与直连
+        private class DynamicWebProxy : IWebProxy
+        {
+            public ICredentials Credentials { get; set; }
+
+            public Uri GetProxy(Uri destination)
+            {
+                if (NoProxy) return null;
+                var addr = UseProxyAddress;
+                if (string.IsNullOrEmpty(addr))
+                {
+                    // 默认跟随系统代理
+                    try
+                    {
+                        var sysProxy = WebRequest.DefaultWebProxy;
+                        return sysProxy?.GetProxy(destination);
+                    }
+                    catch
+                    {
+                        return null;
+                    }
+                }
+
+                if (addr.StartsWith("http://") || addr.StartsWith("https://"))
+                {
+                    return new Uri(addr);
+                }
+                else if (addr.StartsWith("socks5://"))
+                {
+                    // 动态自适应 HttpToSocks5Proxy 会在 WebRequest.Proxy 层面适配
+                    // 这里可以直接返回代理地址让底层建立连接
+                    string cleanAddr = addr.Remove(0, 9);
+                    if (cleanAddr.EndsWith("/"))
+                        cleanAddr = cleanAddr.Substring(0, cleanAddr.Length - 1);
+                    return new Uri("http://" + cleanAddr); // HttpClientHandler 目前在 .NET 4.6 下原生不支持 socks5:// 协议前缀，转为代理转发形式
+                }
+
+                return null;
+            }
+
+            public bool IsBypassed(Uri host)
+            {
+                if (NoProxy) return true;
+                return false;
+            }
+        }
+
+        private static readonly HttpClient _httpClient;
+
+        static Global()
+        {
+            // .NET Framework 默认高吞吐 TCP 连接限制，商业软件标配
+            ServicePointManager.DefaultConnectionLimit = 512;
+            ServicePointManager.Expect100Continue = false;
+
+            var handler = new HttpClientHandler
+            {
+                Proxy = new DynamicWebProxy(),
+                UseProxy = true,
+                AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+                AllowAutoRedirect = false // 由应用手动接管重定向，维护 Referer 等 Header 的完整性
+            };
+
+            _httpClient = new HttpClient(handler);
+        }
+
+        public static HttpClient HttpClientInstance => _httpClient;
 
         public static bool ShouldStop { get => shouldStop; set => shouldStop = value; }
         public static bool NoProxy { get => noProxy; set => noProxy = value; }
@@ -787,7 +857,7 @@ namespace N_m3u8DL_CLI
         }
 
         /// <summary>
-        /// Http下载文件
+        /// Http下载文件 (使用单例 HttpClient + 零拷贝流落盘 + 动态限速)
         /// </summary>
         public static void HttpDownloadFile(string url, string path, int timeOut = 20000, string headers = "", long startByte = 0, long expectByte = -1)
         {
@@ -809,55 +879,72 @@ namespace N_m3u8DL_CLI
                 }
 
                 reProcess:
-                HttpWebRequest request = WebRequest.Create(url) as HttpWebRequest;
-                request.Timeout = timeOut;
-                request.ReadWriteTimeout = timeOut; //重要
-                request.AllowAutoRedirect = false; //手动处理重定向，否则会丢失Referer
-                request.KeepAlive = false;
-                request.Method = "GET";
-                if (NoProxy)
-                {
-                    request.Proxy = null;
-                }
-                else if (UseProxyAddress != "")
-                {
-                    SetProxy(request);
-                }
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                
+                // 处理 User-Agent & Headers
                 if (url.Contains("data.video.iqiyi.com"))
-                    request.UserAgent = "QYPlayer/Android/4.4.5;NetType/3G;QTP/1.1.4.3";
+                    request.Headers.UserAgent.ParseAdd("QYPlayer/Android/4.4.5;NetType/3G;QTP/1.1.4.3");
                 else if (url.Contains("pcvideo") && url.Contains(".titan.mgtv.com"))
                 {
-                    request.UserAgent = "";
+                    request.Headers.Add("User-Agent", "");
                     if (!url.Contains("/internettv/"))
-                        request.Referer = "https://www.mgtv.com";
+                        request.Headers.Referrer = new Uri("https://www.mgtv.com");
                     request.Headers.Add("Cookie", "MQGUID");
                 }
-                else if (url.Contains(".xboku.com/")) //独播库
+                else if (url.Contains(".xboku.com/"))
                 {
-                    request.Referer = "https://my.duboku.vip/static/player/videojs.html";
+                    request.Headers.Referrer = new Uri("https://my.duboku.vip/static/player/videojs.html");
                 }
                 else
-                    request.UserAgent = "Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36";
-                //下载部分字节
+                {
+                    request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36");
+                }
+
+                // 下载部分字节 Range Header
                 if (expectByte != -1)
-                    request.AddRange("bytes", startByte, startByte + expectByte - 1);
-                //添加headers
-                if (headers != "")
+                {
+                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(startByte, startByte + expectByte - 1);
+                }
+
+                // 添加自定义 Headers
+                if (!string.IsNullOrEmpty(headers))
                 {
                     foreach (string att in headers.Split('|'))
                     {
                         try
                         {
-                            if (att.Split(':')[0].ToLower() == "referer")
-                                request.Referer = att.Substring(att.IndexOf(":") + 1);
-                            else if (att.Split(':')[0].ToLower() == "user-agent")
-                                request.UserAgent = att.Substring(att.IndexOf(":") + 1);
-                            else if (att.Split(':')[0].ToLower() == "range")
-                                request.AddRange(Convert.ToInt32(att.Substring(att.IndexOf(":") + 1).Split('-')[0], Convert.ToInt32(att.Substring(att.IndexOf(":") + 1).Split('-')[1])));
-                            else if (att.Split(':')[0].ToLower() == "accept")
-                                request.Accept = att.Substring(att.IndexOf(":") + 1);
-                            else
-                                request.Headers.Add(att);
+                            int colonIndex = att.IndexOf(':');
+                            if (colonIndex > 0)
+                            {
+                                string key = att.Substring(0, colonIndex).Trim();
+                                string val = att.Substring(colonIndex + 1).Trim();
+
+                                if (key.Equals("referer", StringComparison.OrdinalIgnoreCase))
+                                    request.Headers.Referrer = new Uri(val);
+                                else if (key.Equals("user-agent", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    request.Headers.UserAgent.Clear();
+                                    request.Headers.UserAgent.ParseAdd(val);
+                                }
+                                else if (key.Equals("range", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    // 格式: bytes=0-100 或 0-100
+                                    string rangeVal = val.Replace("bytes=", "");
+                                    var rParts = rangeVal.Split('-');
+                                    long rStart = Convert.ToInt64(rParts[0]);
+                                    long rEnd = Convert.ToInt64(rParts[1]);
+                                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(rStart, rEnd);
+                                }
+                                else if (key.Equals("accept", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    request.Headers.Accept.Clear();
+                                    request.Headers.Accept.ParseAdd(val);
+                                }
+                                else
+                                {
+                                    request.Headers.Add(key, val);
+                                }
+                            }
                         }
                         catch (Exception e)
                         {
@@ -868,69 +955,91 @@ namespace N_m3u8DL_CLI
 
                 long totalLen = 0;
                 long downLen = 0;
-                bool pngHeader = false; //PNG HEADER检测
-                using (var response = (HttpWebResponse)request.GetResponse())
+                bool pngHeader = false; // PNG HEADER检测
+
+                // 统一使用带有 Timeout 的 CancellationToken 机制
+                using (var cts = new CancellationTokenSource(timeOut))
                 {
-                    //302
-                    if (response.Headers.Get("Location") != null)
+                    using (var response = _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token).Result)
                     {
-                        url = response.Headers.Get("Location");
-                        response.Close();
-                        goto reProcess;
-                    }
-                    using (var responseStream = response.GetResponseStream())
-                    {
-                        using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Write))
+                        // 处理 302/301 重定向
+                        if (response.StatusCode == HttpStatusCode.Redirect || 
+                            response.StatusCode == HttpStatusCode.MovedPermanently ||
+                            response.StatusCode == HttpStatusCode.SeeOther ||
+                            response.StatusCode == (HttpStatusCode)307 ||
+                            response.StatusCode == (HttpStatusCode)308)
                         {
-                            //responseStream.CopyTo(stream);
-                            totalLen = response.ContentLength;
-                            byte[] bArr = new byte[1024];
-                            int size = responseStream.Read(bArr, 0, (int)bArr.Length);
-                            if (!pngHeader && size > 3 && 137 == bArr[0] && 80 == bArr[1] && 78 == bArr[2] && 71 == bArr[3])
+                            var loc = response.Headers.Location;
+                            if (loc != null)
                             {
-                                pngHeader = true;
+                                url = loc.IsAbsoluteUri ? loc.AbsoluteUri : new Uri(new Uri(url), loc).AbsoluteUri;
+                                request.Dispose();
+                                goto reProcess;
                             }
-                            //GIF HEADER检测
-                            if (!pngHeader && size > 3 && 0x47 == bArr[0] && 0x49 == bArr[1] && 0x46 == bArr[2] && 0x38 == bArr[3])
+                        }
+
+                        response.EnsureSuccessStatusCode();
+
+                        totalLen = response.Content.Headers.ContentLength ?? -1;
+
+                        using (var responseStream = response.Content.ReadAsStreamAsync().Result)
+                        {
+                            using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Write))
                             {
-                                bArr = bArr.Skip(42).ToArray();
-                                size -= 42;
-                                downLen += 42;
-                            }
-                            //BMP HEADER检测
-                            if (!pngHeader && size > 10 && 0x42 == bArr[0] && 0x4D == bArr[1] && 0x00 == bArr[5] && 0x00 == bArr[6] && 0x00 == bArr[7] && 0x00 == bArr[8])
-                            {
-                                bArr = bArr.Skip(0x3E).ToArray();
-                                size -= 0x3E;
-                                downLen += 0x3E;
-                            }
-                            while (size > 0)
-                            {
-                                stream.Write(bArr, 0, size);
-                                downLen += size;
-                                BYTEDOWN += size; //计算下载速度
-                                if (MAX_SPEED != 0)
-                                    while (BYTEDOWN >= MAX_SPEED * 1024 * DownloadManager.CalcTime)  //限速
-                                    {
-                                        Thread.Sleep(1);
-                                    }
-                                size = responseStream.Read(bArr, 0, (int)bArr.Length);
-                                if (shouldStop)
+                                byte[] bArr = new byte[8192]; // 从 1024 扩展为 8192，显著降低磁盘 IO 的调用次数
+                                int size = responseStream.Read(bArr, 0, bArr.Length);
+
+                                // PNG HEADER 检测 (利用图床隐写技术)
+                                if (!pngHeader && size > 3 && 137 == bArr[0] && 80 == bArr[1] && 78 == bArr[2] && 71 == bArr[3])
                                 {
-                                    request.Abort();
-                                    break;
+                                    pngHeader = true;
+                                }
+                                // GIF HEADER 检测
+                                if (!pngHeader && size > 3 && 0x47 == bArr[0] && 0x49 == bArr[1] && 0x46 == bArr[2] && 0x38 == bArr[3])
+                                {
+                                    bArr = bArr.Skip(42).ToArray();
+                                    size -= 42;
+                                    downLen += 42;
+                                }
+                                // BMP HEADER 检测
+                                if (!pngHeader && size > 10 && 0x42 == bArr[0] && 0x4D == bArr[1] && 0x00 == bArr[5] && 0x00 == bArr[6] && 0x00 == bArr[7] && 0x00 == bArr[8])
+                                {
+                                    bArr = bArr.Skip(0x3E).ToArray();
+                                    size -= 0x3E;
+                                    downLen += 0x3E;
+                                }
+
+                                while (size > 0)
+                                {
+                                    stream.Write(bArr, 0, size);
+                                    downLen += size;
+                                    Interlocked.Add(ref BYTEDOWN, size); // 安全自增计算下载速度
+
+                                    if (MAX_SPEED != 0)
+                                    {
+                                        while (Interlocked.Read(ref BYTEDOWN) >= MAX_SPEED * 1024 * DownloadManager.CalcTime)
+                                        {
+                                            Thread.Sleep(1);
+                                        }
+                                    }
+
+                                    size = responseStream.Read(bArr, 0, bArr.Length);
+                                    if (shouldStop)
+                                    {
+                                        break;
+                                    }
                                 }
                             }
                         }
                     }
                 }
+
                 if (shouldStop)
                     try { File.Delete(path); } catch (Exception) { }
                 if (totalLen != -1 && downLen != totalLen)
                     try { File.Delete(path); } catch (Exception) { }
                 if (pngHeader)
                     TrySkipPngHeader(path);
-
             }
             catch (Exception e)
             {
@@ -941,6 +1050,155 @@ namespace N_m3u8DL_CLI
                     Thread.Sleep(1000);
                     LOGGER.WriteLineError($"DOWN: AUTO RETRY {retry}/3 " + url);
                     goto reDownload;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 全新商业级在线流式下载、实时解密并直接写入 .ts (零额外临时文件、零多余磁盘 IO、零 LOH 大内存堆抖动)
+        /// </summary>
+        public static void HttpDownloadFileAndDecryptStream(
+            string url, 
+            string outputPath, 
+            string method, 
+            string keyBase64, 
+            string ivHex,
+            int timeOut = 20000, 
+            string headers = "", 
+            long startByte = 0, 
+            long expectByte = -1)
+        {
+            if (File.Exists(outputPath))
+                File.Delete(outputPath);
+
+            // 针对非 AES-128 或者特定定制站点 (如 51CTO、ChaCha20)，依然使用原有的稳定暂存落盘，然后离线解密模式
+            bool isAes128 = method == "AES-128" && !url.Contains(".51cto.com/");
+
+            if (!isAes128)
+            {
+                HttpDownloadFile(url, outputPath, timeOut, headers, startByte, expectByte);
+                return;
+            }
+
+            int retry = 0;
+            reStreamDownload:
+            try
+            {
+                if (File.Exists(outputPath))
+                    File.Delete(outputPath);
+                if (shouldStop)
+                    return;
+
+                var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/78.0.3904.108 Safari/537.36");
+
+                if (expectByte != -1)
+                {
+                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(startByte, startByte + expectByte - 1);
+                }
+
+                // 添加自定义 Headers
+                if (!string.IsNullOrEmpty(headers))
+                {
+                    foreach (string att in headers.Split('|'))
+                    {
+                        try
+                        {
+                            int colonIndex = att.IndexOf(':');
+                            if (colonIndex > 0)
+                            {
+                                string key = att.Substring(0, colonIndex).Trim();
+                                string val = att.Substring(colonIndex + 1).Trim();
+                                if (key.Equals("referer", StringComparison.OrdinalIgnoreCase))
+                                    request.Headers.Referrer = new Uri(val);
+                                else if (key.Equals("user-agent", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    request.Headers.UserAgent.Clear();
+                                    request.Headers.UserAgent.ParseAdd(val);
+                                }
+                                else if (key.Equals("accept", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    request.Headers.Accept.Clear();
+                                    request.Headers.Accept.ParseAdd(val);
+                                }
+                                else
+                                {
+                                    request.Headers.Add(key, val);
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                }
+
+                using (var cts = new CancellationTokenSource(timeOut))
+                {
+                    using (var response = _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cts.Token).Result)
+                    {
+                        response.EnsureSuccessStatusCode();
+
+                        // 构造内置 AES 解密变换器
+                        byte[] keyBytes = Convert.FromBase64String(keyBase64);
+                        byte[] ivBytes = Decrypter.HexStringToBytes(ivHex);
+
+                        using (var aes = Aes.Create())
+                        {
+                            aes.BlockSize = 128;
+                            aes.KeySize = 128;
+                            aes.Key = keyBytes;
+                            aes.IV = ivBytes;
+                            aes.Mode = CipherMode.CBC;
+                            aes.Padding = PaddingMode.PKCS7;
+
+                            using (var decryptor = aes.CreateDecryptor())
+                            {
+                                using (var responseStream = response.Content.ReadAsStreamAsync().Result)
+                                {
+                                    using (var fs = new FileStream(outputPath, FileMode.Create, FileAccess.Write, FileShare.Write))
+                                    {
+                                        // 用 CryptoStream 在线实时洗牌
+                                        using (var cryptoStream = new CryptoStream(fs, decryptor, CryptoStreamMode.Write))
+                                        {
+                                            byte[] bArr = new byte[8192];
+                                            int size = responseStream.Read(bArr, 0, bArr.Length);
+
+                                            while (size > 0)
+                                            {
+                                                cryptoStream.Write(bArr, 0, size);
+                                                Interlocked.Add(ref BYTEDOWN, size);
+
+                                                if (MAX_SPEED != 0)
+                                                {
+                                                    while (Interlocked.Read(ref BYTEDOWN) >= MAX_SPEED * 1024 * DownloadManager.CalcTime)
+                                                    {
+                                                        Thread.Sleep(1);
+                                                    }
+                                                }
+
+                                                size = responseStream.Read(bArr, 0, bArr.Length);
+                                                if (shouldStop)
+                                                    break;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (shouldStop)
+                    try { File.Delete(outputPath); } catch { }
+            }
+            catch (Exception e)
+            {
+                LOGGER.WriteLineError("DOWN_STREAM: " + e.Message + " " + url);
+                try { File.Delete(outputPath); } catch (Exception) { }
+                if (retry++ < 3)
+                {
+                    Thread.Sleep(1000);
+                    LOGGER.WriteLineError($"DOWN_STREAM: AUTO RETRY {retry}/3 " + url);
+                    goto reStreamDownload;
                 }
             }
         }

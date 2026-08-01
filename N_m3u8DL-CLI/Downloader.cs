@@ -176,7 +176,19 @@ namespace N_m3u8DL_CLI
                     }
                     else
                     {
-                        //下载
+                        // 商业级极速在线流解密直写落盘 (零额外写盘、零删盘、零大字节读入内存)
+                        if (Method == "AES-128" && !fileUrl.Contains(".51cto.com/"))
+                        {
+                            string finalTsPath = Path.GetDirectoryName(savePath) + "\\" + Path.GetFileNameWithoutExtension(savePath) + ".ts";
+                            Global.HttpDownloadFileAndDecryptStream(fileUrl, finalTsPath, Method, Key, Iv, TimeOut, Headers, StartByte, ExpectByte);
+                            if (File.Exists(finalTsPath))
+                            {
+                                DownloadManager.DownloadedSize += new FileInfo(finalTsPath).Length;
+                                return; // 极速完美落盘返回，直接省却了后面的离线解密重写逻辑
+                            }
+                        }
+
+                        // 常规传统分流下载
                         Global.HttpDownloadFile(fileUrl, savePath, TimeOut, Headers, StartByte, ExpectByte);
                     }
                 }

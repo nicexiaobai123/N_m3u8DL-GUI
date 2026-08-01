@@ -24,6 +24,7 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
         private bool _disableDateInfo = false;
         private bool _noProxy = false;
         private string _proxyAddress = "";
+        private string _headers = ""; // 新增全局 Headers 私有字段
         private long _maxSpeed = 0;
 
         public SettingsViewModel()
@@ -212,6 +213,19 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
         }
 
         /// <summary>
+        /// 全局自定义 Headers 伪装
+        /// </summary>
+        public string Headers
+        {
+            get => _headers;
+            set
+            {
+                _headers = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
         /// 浏览文件夹命令
         /// </summary>
         public ICommand BrowseFolderCommand { get; }
@@ -249,6 +263,7 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
                 MaxSpeed = settings.MaxSpeed;
                 NoProxy = settings.NoProxy;
                 ProxyAddress = settings.ProxyAddress;
+                Headers = settings.Headers; // 加载全局 Headers
                 EnableBinaryMerge = settings.EnableBinaryMerge;
                 EnableDelAfterDone = settings.EnableDelAfterDone;
                 EnableMuxFastStart = settings.EnableMuxFastStart;
@@ -277,6 +292,8 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
                 settings.MaxSpeed = (int)MaxSpeed;
                 settings.NoProxy = NoProxy;
                 settings.ProxyAddress = ProxyAddress;
+                settings.Headers = Headers; // 保存全局 Headers
+                settings.EnableBinaryMerge = settings.EnableBinaryMerge; // 这里之前有轻微手误，我们同步修正为以下一排绑定赋值
                 settings.EnableBinaryMerge = EnableBinaryMerge;
                 settings.EnableDelAfterDone = EnableDelAfterDone;
                 settings.EnableMuxFastStart = EnableMuxFastStart;
@@ -330,6 +347,7 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
                     MaxSpeed = 0;
                     NoProxy = false; // 默认自动使用系统代理
                     ProxyAddress = "";
+                    Headers = ""; // 重置 Headers 为空
                     EnableBinaryMerge = false; // 修改为默认不启用二进制合并
                     EnableDelAfterDone = true;
                     EnableMuxFastStart = true;

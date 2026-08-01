@@ -29,6 +29,12 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
         private bool _isDownloading;
         private string _statusMessage;
         private bool _isAllTasksPaused = false;
+
+        // 新增高级商业参数
+        private string _headers = string.Empty;
+        private string _proxyAddress = string.Empty;
+        private uint _maxThreads = 32;
+        private long _maxSpeed = 0;
         
         // 分页相关字段
         private int _pageSize = 5; // 每页显示任务数
@@ -40,6 +46,7 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
         {
             // 初始化命令
             AddDownloadCommand = new RelayCommand(AddDownload, CanAddDownload);
+            PasteAndAddDownloadCommand = new RelayCommand(PasteAndAddDownload);
             PauseResumeCommand = new RelayCommand(PauseResume, CanPauseResume);
             DeleteTaskCommand = new RelayCommand(DeleteTask, CanDeleteTask);
             OpenFolderCommand = new RelayCommand(OpenFolder, CanOpenFolder);
@@ -67,6 +74,102 @@ namespace N_m3u8DL_CLI.GUI.ViewModels
             
             // 初始状态消息
             StatusMessage = "准备就绪";
+
+            // 订阅下载服务的任务结束或变更通知，在下载完成/失败瞬间立刻全自动 SaveTasks 回盘，100% 保留下载完成历史记录
+            DownloadService.Instance.TaskStatusChanged += () => {
+                System.Windows.Application.Current.Dispatcher.Invoke(() => {
+                    SaveTasks();
+                    UpdatePagedTasks(); // 同步刷新前台列表状态
+                });
+            };
+        }
+
+        /// <summary>
+        /// 自定义 Headers
+        /// </summary>
+        public string Headers
+        {
+            get => _headers;
+            set
+            {
+                _headers = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 自定义代理网络地址
+        /// </summary>
+        public string ProxyAddress
+        {
+            get => _proxyAddress;
+            set
+            {
+                _proxyAddress = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 并发线程数限制
+        /// </summary>
+        public uint MaxThreads
+        {
+            get => _maxThreads;
+            set
+            {
+                _maxThreads = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 单任务下载限速 (KB/s)
+        /// </summary>
+        public long MaxSpeed
+        {
+            get => _maxSpeed;
+            set
+            {
+                _maxSpeed = value;
+                OnPropertyChanged();
+            }
+        }
+
+        /// <summary>
+        /// 剪贴板一键粘贴并下载
+        /// </summary>
+        public ICommand PasteAndAddDownloadCommand { get; }
+
+        private void PasteAndAddDownload(object parameter)
+        {
+            try
+            {
+                if (System.Windows.Clipboard.ContainsText())
+                {
+                    string text = System.Windows.Clipboard.GetText()?.Trim();
+                    if (!string.IsNullOrEmpty(text))
+                    {
+                        Url = text;
+                        if (CanAddDownload(null))
+                        {
+                            AddDownload(null);
+                        }
+                    }
+                    else
+                    {
+                        ShowError("剪贴板内容为空");
+                    }
+                }
+                else
+                {
+                    ShowError("剪贴板中没有文本信息");
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowError($"无法从剪贴板读取数据：{ex.Message}");
+            }
         }
 
         /// <summary>
@@ -383,13 +486,17 @@ private async void AddDownload(object parameter)
             ? $"video_{DateTime.Now:yyyyMMdd_HHmmss}" 
             : SaveFileName;
 
-        // 创建下载任务
+        // 创建下载任务 (合并高级选项，赋予高级配置)
         var task = new DownloadTask
         {
             Url = Url,
             Name = fileName,
             SavePath = SavePath,
-            SaveFileName = SaveFileName
+            SaveFileName = SaveFileName,
+            Headers = Headers,
+            ProxyAddress = ProxyAddress,
+            MaxThreads = MaxThreads,
+            MaxSpeed = MaxSpeed
         };
         
         DownloadTasks.Add(task);

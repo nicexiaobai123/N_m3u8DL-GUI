@@ -17,6 +17,35 @@
     </Window.DataContext>
 
     <Window.Resources>
+        <!-- 全局绝对免疫 Windows 暗色系统劫持的高清雪白 ToolTip 气泡卡片样式 -->
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#E3DED4" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToolTip">
+                        <Border Background="#FFFFFF" 
+                                BorderBrush="#E3DED4" 
+                                BorderThickness="1" 
+                                CornerRadius="5" 
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+                                <ContentPresenter.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="#24231F" />
+                                        <Setter Property="TextWrapping" Value="Wrap" />
+                                    </Style>
+                                </ContentPresenter.Resources>
+                            </ContentPresenter>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SettingLabel" TargetType="TextBlock">
             <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -93,10 +122,45 @@
                         </StackPanel>
                     </GroupBox.Header>
                     <Grid>
-                        <TextBox Text="{Binding DefaultSavePath}" Style="{StaticResource StandardTextBox}"
-                                 IsReadOnly="True" Padding="12,8,82,8" />
-                        <Button Content="选择目录" Style="{StaticResource TextButton}"
-                                HorizontalAlignment="Right" Margin="0,2,3,2"
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="100" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- 防暗色模式污染的白底路径展示卡片 (硬画笔 Color="#FFFFFF" + TextBlock 强制前景色，100% 绝对清晰高对比) -->
+                        <Border Grid.Column="0" 
+                                OverridesDefaultStyle="True"
+                                Height="40" MinHeight="40"
+                                CornerRadius="7"
+                                BorderThickness="1"
+                                ToolTip="{Binding DefaultSavePath}">
+                            <Border.Background>
+                                <SolidColorBrush Color="#FFFFFF" />
+                            </Border.Background>
+                            <Border.BorderBrush>
+                                <SolidColorBrush Color="#E3DED4" />
+                            </Border.BorderBrush>
+                            <Grid Margin="12,0">
+                                <TextBlock Text="{Binding DefaultSavePath}" 
+                                           HorizontalAlignment="Left"
+                                           VerticalAlignment="Center"
+                                           FontSize="13"
+                                           FontFamily="{StaticResource AppFontFamily}"
+                                           TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Foreground>
+                                        <SolidColorBrush Color="#24231F" />
+                                    </TextBlock.Foreground>
+                                </TextBlock>
+                            </Grid>
+                        </Border>
+
+                        <Button Grid.Column="2" Content="选择目录" 
+                                Style="{StaticResource StandardButton}"
+                                Height="40" MinHeight="40" Padding="0"
+                                Background="White"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                Foreground="{StaticResource PrimaryBrush}"
                                 Command="{Binding BrowseFolderCommand}" />
                     </Grid>
                 </GroupBox>
@@ -154,15 +218,19 @@
                     <GroupBox Grid.Column="0" Style="{StaticResource SettingsCard}">
                         <GroupBox.Header>
                             <StackPanel>
-                                <TextBlock Text="网络代理" FontSize="15" FontWeight="SemiBold" />
-                                <TextBlock Text="按需配置 HTTP 或 SOCKS5 代理" Style="{StaticResource SettingHint}" />
+                                <TextBlock Text="网络代理与伪装" FontSize="15" FontWeight="SemiBold" />
+                                <TextBlock Text="配置网络代理与 HTTP 全局伪装头" Style="{StaticResource SettingHint}" />
                             </StackPanel>
                         </GroupBox.Header>
                         <StackPanel>
                             <CheckBox Content="不使用系统代理" IsChecked="{Binding NoProxy}" Margin="0,0,0,16" />
                             <TextBlock Text="代理地址" Style="{StaticResource SettingLabel}" />
-                            <TextBox Text="{Binding ProxyAddress}" Style="{StaticResource StandardTextBox}" />
-                            <TextBlock Text="例如 http://127.0.0.1:8080" Style="{StaticResource SettingHint}" />
+                            <TextBox Text="{Binding ProxyAddress}" Style="{StaticResource StandardTextBox}" Margin="0,0,0,8" />
+                            <TextBlock Text="例如 http://127.0.0.1:8080" Style="{StaticResource SettingHint}" Margin="0,0,0,16" />
+
+                            <TextBlock Text="全局 Headers 自定义伪装" Style="{StaticResource SettingLabel}" />
+                            <TextBox Text="{Binding Headers}" Style="{StaticResource StandardTextBox}" Margin="0,0,0,8" />
+                            <TextBlock Text="每个 Header 之间以 | 分隔，例如 Referer:https://host/|Cookie:MQGUID" Style="{StaticResource SettingHint}" />
                         </StackPanel>
                     </GroupBox>
 
