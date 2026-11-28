@@ -268,11 +268,11 @@ namespace N_m3u8DL_CLI.GUI.Services
         {
             var headers = new List<string>
             {
-                $"User-Agent:{BrowserUserAgent}"
+                $"User-Agent: {BrowserUserAgent}"
             };
 
             if (RequiresCompatibilityTransport(url))
-                headers.Add("Referer:https://missav.ai/");
+                headers.Add("Referer: https://missav.ai/");
 
             return string.Join("|", headers);
         }

@@ -154,6 +154,25 @@ namespace N_m3u8DL_CLI
             return "\"" + value.Replace("\"", "\\\"") + "\"";
         }
 
+        /// <summary>
+        /// curl 会把 --header 中冒号后的内容原样写进请求行。
+        /// 写成 "Name:value"（冒号后没有空格）时，Cloudflare 等 CDN 的浏览器指纹校验
+        /// 会把它判定成脚本流量并直接返回 403，因此这里统一规范成 "Name: value"。
+        /// </summary>
+        private static string NormalizeCurlHeader(string header)
+        {
+            int separatorIndex = header.IndexOf(':');
+            if (separatorIndex <= 0)
+                return header;
+
+            string name = header.Substring(0, separatorIndex).Trim();
+            string value = header.Substring(separatorIndex + 1).Trim();
+            if (string.IsNullOrEmpty(name) || string.IsNullOrEmpty(value))
+                return header;
+
+            return name + ": " + value;
+        }
+
         private static IEnumerable<string> BuildCurlHeaders(string url, string headers)
         {
             var result = new List<string>();
@@ -175,15 +194,15 @@ namespace N_m3u8DL_CLI
                     if (name.Equals("Referer", StringComparison.OrdinalIgnoreCase))
                         hasReferer = true;
 
-                    result.Add(header);
+                    result.Add(separatorIndex > 0 ? NormalizeCurlHeader(header) : header);
                 }
             }
 
             if (!hasUserAgent)
-                result.Add("User-Agent:" + CurlUserAgent);
+                result.Add("User-Agent: " + CurlUserAgent);
 
             if (!hasReferer && ShouldUseCurlTransport(url))
-                result.Add("Referer:https://missav.ai/");
+                result.Add("Referer: https://missav.ai/");
 
             return result;
         }
